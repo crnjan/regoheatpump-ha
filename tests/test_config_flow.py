@@ -461,11 +461,14 @@ def test_flow_outcomes_have_translations():
     assert set(translations["abort"]) == {
         "already_configured",
         "reconfigure_successful",
+        "unload_failed",
     }
     assert set(translations["error"]) == {"cannot_connect", "unknown"}
 
 
-async def _reconfigure_loaded_entry(hass, *, loaded: bool, verify_error=None):
+async def _reconfigure_loaded_entry(
+    hass, *, loaded: bool, verify_error=None, unload_result=True
+):
     """Reconfigure an entry (optionally loaded) and record the call order.
 
     Returns (result, entry, calls, setup_mock, unload_mock).
@@ -488,7 +491,7 @@ async def _reconfigure_loaded_entry(hass, *, loaded: bool, verify_error=None):
 
     async def unload_entry(hass_, entry_):
         calls.append("unload")
-        return True
+        return unload_result
 
     def connect(**kwargs):
         calls.append("connect")
@@ -585,3 +588,17 @@ async def test_reconfigure_not_loaded_entry_is_left_alone(hass):
     unload_mock.assert_not_called()
     setup_mock.assert_not_called()
     assert entry.state is ConfigEntryState.NOT_LOADED
+
+
+async def test_reconfigure_aborts_when_unload_fails(hass):
+    """A failed unload aborts before the check and leaves the entry alone."""
+    result, entry, calls, setup_mock, _ = await _reconfigure_loaded_entry(
+        hass, loaded=True, unload_result=False
+    )
+
+    assert result["type"] == "abort"
+    assert result["reason"] == "unload_failed"
+    # No check connection and no restore attempt.
+    assert calls == ["unload"]
+    setup_mock.assert_called_once()  # only the initial setup
+    assert entry.data[CONF_REGO_TYPE] == RegoType.REGO637.value

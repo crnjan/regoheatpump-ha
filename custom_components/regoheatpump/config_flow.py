@@ -169,14 +169,19 @@ class RegoConfigFlow(ConfigFlow, domain=DOMAIN):
                 # exclusively, TCP bridges often accept a single client, and
                 # another URL may be an alias of the same port. Unload it first
                 # so the check can open its own connection.
-                unloaded = entry.state is ConfigEntryState.LOADED
-                if unloaded:
-                    await self.hass.config_entries.async_unload(entry.entry_id)
+                was_loaded = entry.state is ConfigEntryState.LOADED
+                if was_loaded and not await self.hass.config_entries.async_unload(
+                    entry.entry_id
+                ):
+                    # HA leaves the entry in FAILED_UNLOAD: its connection stays
+                    # open and it cannot be set up again, so neither check nor
+                    # restore can work. Only a restart recovers it.
+                    return self.async_abort(reason="unload_failed")
 
                 try:
                     await check_connection(url, rego_type)
                 except Exception:
-                    if unloaded:
+                    if was_loaded:
                         await self._restore_entry(entry)
                     raise
 

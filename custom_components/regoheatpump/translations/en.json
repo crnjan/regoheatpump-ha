@@ -2,6 +2,7 @@
     "config": {
         "abort": {
             "already_configured": "Device is already configured",
+            "unload_failed": "Could not stop the running integration. Restart Home Assistant and try again.",
             "reconfigure_successful": "Re-configuration was successful"
         },
         "error": {
