@@ -6,7 +6,12 @@ import logging
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigEntryState,
+    ConfigFlow,
+    ConfigFlowResult,
+)
 from homeassistant.const import CONF_URL
 from homeassistant.helpers.selector import (
     SelectSelector,
@@ -134,6 +139,13 @@ class RegoConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def _restore_entry(self, entry: ConfigEntry) -> None:
+        """Set up an entry unloaded for the check again; never raises."""
+        try:
+            await self.hass.config_entries.async_setup(entry.entry_id)
+        except Exception:
+            _LOGGER.exception("Failed to restore config entry after reconfigure")
+
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -153,7 +165,20 @@ class RegoConfigFlow(ConfigFlow, domain=DOMAIN):
                 ):
                     return self.async_abort(reason="already_configured")
 
-                await check_connection(url, rego_type)
+                # The loaded entry holds the connection: serial ports open
+                # exclusively, TCP bridges often accept a single client, and
+                # another URL may be an alias of the same port. Unload it first
+                # so the check can open its own connection.
+                unloaded = entry.state is ConfigEntryState.LOADED
+                if unloaded:
+                    await self.hass.config_entries.async_unload(entry.entry_id)
+
+                try:
+                    await check_connection(url, rego_type)
+                except Exception:
+                    if unloaded:
+                        await self._restore_entry(entry)
+                    raise
 
                 # Refresh the title only if the user has not renamed the entry.
                 # Titles from older versions may contain the unredacted URL.

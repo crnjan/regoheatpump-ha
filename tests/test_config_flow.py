@@ -3,6 +3,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from homeassistant import config_entries
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_URL
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -13,7 +14,7 @@ from custom_components.regoheatpump.const import (
     DEFAULT_REGO_TYPE,
     DOMAIN,
 )
-from custom_components.regoheatpump.rego600 import RegoType
+from custom_components.regoheatpump.rego600 import RegoError, RegoType
 
 
 async def test_user_step_creates_entry(hass):
@@ -462,3 +463,125 @@ def test_flow_outcomes_have_translations():
         "reconfigure_successful",
     }
     assert set(translations["error"]) == {"cannot_connect", "unknown"}
+
+
+async def _reconfigure_loaded_entry(hass, *, loaded: bool, verify_error=None):
+    """Reconfigure an entry (optionally loaded) and record the call order.
+
+    Returns (result, entry, calls, setup_mock, unload_mock).
+    """
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="My heat pump",
+        data={
+            CONF_URL: "/dev/ttyUSB0",
+            CONF_REGO_TYPE: RegoType.REGO637.value,
+        },
+    )
+    entry.add_to_hass(hass)
+
+    calls: list[str] = []
+
+    async def setup_entry(hass_, entry_):
+        calls.append("setup")
+        return True
+
+    async def unload_entry(hass_, entry_):
+        calls.append("unload")
+        return True
+
+    def connect(**kwargs):
+        calls.append("connect")
+        hp = MagicMock()
+        hp.verify = AsyncMock(side_effect=verify_error)
+        hp.dispose = AsyncMock()
+        return hp
+
+    with (
+        patch(
+            "custom_components.regoheatpump.async_setup_entry",
+            side_effect=setup_entry,
+        ) as setup_mock,
+        patch(
+            "custom_components.regoheatpump.async_unload_entry",
+            side_effect=unload_entry,
+        ) as unload_mock,
+        patch(
+            "custom_components.regoheatpump.config_flow.HeatPump.connect",
+            side_effect=connect,
+        ),
+    ):
+        if loaded:
+            assert await hass.config_entries.async_setup(entry.entry_id)
+            assert entry.state is ConfigEntryState.LOADED
+        calls.clear()
+
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={
+                "source": config_entries.SOURCE_RECONFIGURE,
+                "entry_id": entry.entry_id,
+            },
+        )
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            user_input={
+                CONF_URL: "/dev/ttyUSB0",
+                CONF_REGO_TYPE: RegoType.REGO636.value,
+            },
+        )
+        await hass.async_block_till_done()
+
+    return result, entry, calls, setup_mock, unload_mock
+
+
+async def test_reconfigure_loaded_entry_unloads_before_check(hass):
+    """A loaded entry is unloaded before the check, then reloaded with new data."""
+    result, entry, calls, _, _ = await _reconfigure_loaded_entry(hass, loaded=True)
+
+    assert result["type"] == "abort"
+    assert result["reason"] == "reconfigure_successful"
+    # Unload releases the port before the check connects; reload sets up again.
+    assert calls == ["unload", "connect", "setup"]
+    assert entry.data[CONF_REGO_TYPE] == RegoType.REGO636.value
+    assert entry.state is ConfigEntryState.LOADED
+
+
+async def test_reconfigure_loaded_entry_restored_on_cannot_connect(hass):
+    """A failed check puts the unloaded entry back and keeps its data."""
+    result, entry, calls, _, _ = await _reconfigure_loaded_entry(
+        hass, loaded=True, verify_error=RegoError("boom")
+    )
+
+    assert result["type"] == "form"
+    assert result["step_id"] == "reconfigure"
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert calls == ["unload", "connect", "setup"]
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data[CONF_REGO_TYPE] == RegoType.REGO637.value
+
+
+async def test_reconfigure_loaded_entry_restored_on_unexpected_error(hass):
+    """An unexpected check error also restores the unloaded entry."""
+    result, entry, calls, _, _ = await _reconfigure_loaded_entry(
+        hass, loaded=True, verify_error=RuntimeError("boom")
+    )
+
+    assert result["type"] == "form"
+    assert result["errors"] == {"base": "unknown"}
+    assert calls == ["unload", "connect", "setup"]
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data[CONF_REGO_TYPE] == RegoType.REGO637.value
+
+
+async def test_reconfigure_not_loaded_entry_is_left_alone(hass):
+    """An entry that is not loaded is neither unloaded nor set up on failure."""
+    result, entry, calls, setup_mock, unload_mock = await _reconfigure_loaded_entry(
+        hass, loaded=False, verify_error=RegoError("boom")
+    )
+
+    assert result["errors"] == {"base": "cannot_connect"}
+    assert calls == ["connect"]
+    unload_mock.assert_not_called()
+    setup_mock.assert_not_called()
+    assert entry.state is ConfigEntryState.NOT_LOADED
