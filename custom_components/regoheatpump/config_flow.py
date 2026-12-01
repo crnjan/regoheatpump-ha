@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigEntryState,
+    ConfigFlow,
+    ConfigFlowResult,
+)
 from homeassistant.const import CONF_URL
 from homeassistant.helpers.selector import (
     SelectSelector,
@@ -134,6 +140,13 @@ class RegoConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
+    async def _restore_entry(self, entry: ConfigEntry) -> None:
+        """Set up an entry unloaded for the check again; never raises."""
+        try:
+            await self.hass.config_entries.async_setup(entry.entry_id)
+        except Exception:
+            _LOGGER.exception("Failed to restore config entry after reconfigure")
+
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
@@ -153,7 +166,32 @@ class RegoConfigFlow(ConfigFlow, domain=DOMAIN):
                 ):
                     return self.async_abort(reason="already_configured")
 
-                await check_connection(url, rego_type)
+                # The loaded entry holds the connection: serial ports open
+                # exclusively, TCP bridges often accept a single client, and
+                # another URL may be an alias of the same port. Unload it first
+                # so the check can open its own connection.
+                was_loaded = entry.state is ConfigEntryState.LOADED
+                if was_loaded and not await self.hass.config_entries.async_unload(
+                    entry.entry_id
+                ):
+                    # HA leaves the entry in FAILED_UNLOAD: its connection stays
+                    # open and it cannot be set up again, so neither check nor
+                    # restore can work. Only a restart recovers it.
+                    return self.async_abort(reason="unload_failed")
+
+                try:
+                    await check_connection(url, rego_type)
+                except Exception:
+                    if was_loaded:
+                        await self._restore_entry(entry)
+                    raise
+                except asyncio.CancelledError:
+                    # Cancelled mid-check: do not await anything in a cancelled
+                    # task, so hand the restore to a separate HA task. Reloading
+                    # a NOT_LOADED entry just sets it up again.
+                    if was_loaded:
+                        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+                    raise
 
                 # Refresh the title only if the user has not renamed the entry.
                 # Titles from older versions may contain the unredacted URL.
