@@ -1,3 +1,4 @@
+import asyncio
 import json
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -467,10 +468,11 @@ def test_flow_outcomes_have_translations():
 
 
 async def _reconfigure_loaded_entry(
-    hass, *, loaded: bool, verify_error=None, unload_result=True
+    hass, *, loaded: bool, verify_error=None, unload_result=True, expect_raises=None
 ):
     """Reconfigure an entry (optionally loaded) and record the call order.
 
+    With expect_raises, the reconfigure call must raise it and result is None.
     Returns (result, entry, calls, setup_mock, unload_mock).
     """
     entry = MockConfigEntry(
@@ -526,13 +528,19 @@ async def _reconfigure_loaded_entry(
                 "entry_id": entry.entry_id,
             },
         )
-        result = await hass.config_entries.flow.async_configure(
+        configure = hass.config_entries.flow.async_configure(
             result["flow_id"],
             user_input={
                 CONF_URL: "/dev/ttyUSB0",
                 CONF_REGO_TYPE: RegoType.REGO636.value,
             },
         )
+        if expect_raises is None:
+            result = await configure
+        else:
+            with pytest.raises(expect_raises):
+                await configure
+            result = None
         await hass.async_block_till_done()
 
     return result, entry, calls, setup_mock, unload_mock
@@ -572,6 +580,20 @@ async def test_reconfigure_loaded_entry_restored_on_unexpected_error(hass):
 
     assert result["type"] == "form"
     assert result["errors"] == {"base": "unknown"}
+    assert calls == ["unload", "connect", "setup"]
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data[CONF_REGO_TYPE] == RegoType.REGO637.value
+
+
+async def test_reconfigure_loaded_entry_restored_on_cancel(hass):
+    """A cancelled check schedules the restore of the unloaded entry."""
+    _, entry, calls, _, _ = await _reconfigure_loaded_entry(
+        hass,
+        loaded=True,
+        verify_error=asyncio.CancelledError(),
+        expect_raises=asyncio.CancelledError,
+    )
+
     assert calls == ["unload", "connect", "setup"]
     assert entry.state is ConfigEntryState.LOADED
     assert entry.data[CONF_REGO_TYPE] == RegoType.REGO637.value

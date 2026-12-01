@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
@@ -183,6 +184,13 @@ class RegoConfigFlow(ConfigFlow, domain=DOMAIN):
                 except Exception:
                     if was_loaded:
                         await self._restore_entry(entry)
+                    raise
+                except asyncio.CancelledError:
+                    # Cancelled mid-check: do not await anything in a cancelled
+                    # task, so hand the restore to a separate HA task. Reloading
+                    # a NOT_LOADED entry just sets it up again.
+                    if was_loaded:
+                        self.hass.config_entries.async_schedule_reload(entry.entry_id)
                     raise
 
                 # Refresh the title only if the user has not renamed the entry.
