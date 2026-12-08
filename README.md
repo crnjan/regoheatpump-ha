@@ -96,6 +96,15 @@ For the ESPHome serial proxy:
 - `port_name` is the name of the serial proxy in your ESPHome config, and `key` is the device's API encryption key. The API port defaults to 6053.
 - URL-encode the key, as it usually contains `+`, `/` or `=` (`+` → `%2B`, `/` → `%2F`, `=` → `%3D`).
 
+### Controller type
+
+| Controller | Choose |
+|---|---|
+| Rego 636 / 636MBK | **Rego 636** |
+| Rego 637 | **Rego 637** |
+| Rego 634 | **Rego 637** |
+| Rego 600 – 633, 635 | **Rego 637** is likely to work. Only the models above have been verified by users. |
+
 ---
 
 ## 📊 Supported Entities
