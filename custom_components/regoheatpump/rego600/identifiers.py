@@ -67,6 +67,9 @@ class Identifiers:
     CONTROL_DATA_ADDHEAT_POWER_PERCENT = Identifier(
         id="add_heat_power_percent", group=Group.CONTROL_DATA
     )
+    CONTROL_DATA_ADDHEAT_MAX_POWER = Identifier(
+        id="add_heat_max_power", group=Group.CONTROL_DATA
+    )
     # System registers, device values
     DEVICE_VALUES_COLD_FLUID_PUMP = Identifier(
         id="cold_fluid_pump", group=Group.DEVICE_VALUES

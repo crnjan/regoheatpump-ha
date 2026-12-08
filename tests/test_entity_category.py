@@ -97,9 +97,11 @@ async def test_entity_categories(rego_type) -> None:
     diagnostic = _identifiers_with_category(entities, EntityCategory.DIAGNOSTIC)
 
     assert config == _EXPECTED_CONFIG
-    # The real-time clock is only verified on the Rego 637
+    # The real-time clock and the max power are only verified on the Rego 637
     expected_diagnostic = _EXPECTED_DIAGNOSTIC | (
-        {"info-clock"} if rego_type is RegoType.REGO637 else set()
+        {"info-clock", "control_data-add_heat_max_power"}
+        if rego_type is RegoType.REGO637
+        else set()
     )
     assert diagnostic == expected_diagnostic
 

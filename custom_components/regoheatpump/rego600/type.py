@@ -13,3 +13,4 @@ class Type(Enum):
     ERROR = auto()
     VERSION = auto()
     CLOCK = auto()
+    PERCENT = auto()
