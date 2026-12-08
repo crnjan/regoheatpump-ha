@@ -148,7 +148,9 @@ Values calculated by the controller (read-only). Shown under **Diagnostic**, exc
 | `sensor.heat_pump_additional_heat_power` | Additional heat power (Rego 637 only) |  |
 | `sensor.heat_pump_additional_heat_max_power` | Additional heat max power (Rego 637 only) |  |
 
-Additional heat power is the share of the allowed additional heat in use, in %. Additional heat max power is the allowed share of the installed additional heater, in % (33.3, 66.7 or 100). The installed power is not known to the integration, so the watts are calculated in a template. For a 6000 W heater, max 66.7 % and power 50 %, the result is about 2000 W:
+Additional heat power is the additional heat in use, in %. Additional heat max power is the allowed share of the installed additional heater, in % (33.3, 66.7 or 100). The installed power is not known to the integration, so the watts are calculated in a template.
+
+The template below assumes that Additional heat power is relative to the allowed max power, as the installation manual states. This has not yet been verified on a Rego 637. If the power is relative to the installed power instead, leave out the max power factor. For a 6000 W heater, max 66.7 % and power 50 %, the result is about 2000 W:
 
 ```jinja
 {{ (6000 * (states('sensor.heat_pump_additional_heat_max_power') | float(0)) / 100 * (states('sensor.heat_pump_additional_heat_power') | float(0)) / 100) | round(0) }}
