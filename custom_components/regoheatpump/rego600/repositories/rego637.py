@@ -83,12 +83,14 @@ class Rego637RegisterRepository:
                 address=0x0213,
             ),
             # System registers, control data
-            # Verify correct scaling and unit conversion for this register.
-            # Disabled until correct register type and scaling are confirmed.
-            # RegisterFactory.system_temperature(
-            #    identifier=Identifiers.CONTROL_DATA_ADDHEAT_POWER_PERCENT,
-            #    address=0x006C,
-            # ),
+            RegisterFactory.system_percent(
+                identifier=Identifiers.CONTROL_DATA_ADDHEAT_POWER_PERCENT,
+                address=0x006C,
+            ),
+            RegisterFactory.system_add_heat_max_power(
+                identifier=Identifiers.CONTROL_DATA_ADDHEAT_MAX_POWER,
+                address=0x006B,
+            ),
             RegisterFactory.system_temperature(
                 identifier=Identifiers.CONTROL_DATA_RADIATOR_FORWARD_TARGET,
                 address=0x006D,

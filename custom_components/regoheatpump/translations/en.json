@@ -141,6 +141,9 @@
             }
         },
         "sensor": {
+            "control_data-add_heat_max_power": {
+                "name": "Additional heat max power"
+            },
             "control_data-add_heat_power_percent": {
                 "name": "Additional heat power"
             },

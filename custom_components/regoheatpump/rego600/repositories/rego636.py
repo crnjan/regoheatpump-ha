@@ -82,9 +82,10 @@ class Rego636RegisterRepository:
             #     address=0x0215,
             # ),
             # System registers, control data
-            # Verify correct scaling and unit conversion for this register.
-            # Disabled until correct register type and scaling are confirmed.
-            # RegisterFactory.system_temperature(
+            # Additional heat power is expected at 0x006D (percent) and 0x006C
+            # (max power), one above the Rego 637 addresses (+1 shift), but
+            # not confirmed. Disabled until confirmed.
+            # RegisterFactory.system_percent(
             #     identifier=Identifiers.CONTROL_DATA_ADDHEAT_POWER_PERCENT,
             #     address=0x006D,
             # ),

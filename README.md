@@ -96,6 +96,15 @@ For the ESPHome serial proxy:
 - `port_name` is the name of the serial proxy in your ESPHome config, and `key` is the device's API encryption key. The API port defaults to 6053.
 - URL-encode the key, as it usually contains `+`, `/` or `=` (`+` → `%2B`, `/` → `%2F`, `=` → `%3D`).
 
+### Controller type
+
+| Controller | Choose |
+|---|---|
+| Rego 636 / 636MBK | **Rego 636** |
+| Rego 637 | **Rego 637** |
+| Rego 634 | **Rego 637** |
+| Rego 600 – 633, 635 | **Rego 637** is likely to work. Only the models above have been verified by users. |
+
 ---
 
 ## 📊 Supported Entities
@@ -126,7 +135,7 @@ Shown under **Sensors**.
 
 ### 🎯 Control values (`sensor`)
 
-Values calculated by the controller (read-only). Shown under **Diagnostic**.
+Values calculated by the controller (read-only). Shown under **Diagnostic**, except Additional heat power, which is shown under **Sensors**.
 
 | Entity ID | Name | Enabled by default |
 |---|---|:---:|
@@ -136,6 +145,16 @@ Values calculated by the controller (read-only). Shown under **Diagnostic**.
 | `sensor.heat_pump_radiator_return_off` | Radiator return off | ✅ |
 | `sensor.heat_pump_dhw_on` | DHW on | ✅ |
 | `sensor.heat_pump_dhw_off` | DHW off | ✅ |
+| `sensor.heat_pump_additional_heat_power` | Additional heat power (Rego 637 only) |  |
+| `sensor.heat_pump_additional_heat_max_power` | Additional heat max power (Rego 637 only) |  |
+
+Additional heat power is the additional heat in use, in %. Additional heat max power is the allowed share of the installed additional heater, in % (33.3, 66.7 or 100). The installed power is not known to the integration, so the watts are calculated in a template.
+
+The template below assumes that Additional heat power is relative to the allowed max power, as the installation manual states. This has not yet been verified on a Rego 637. If the power is relative to the installed power instead, leave out the max power factor. For a 6000 W heater, max 66.7 % and power 50 %, the result is about 2000 W:
+
+```jinja
+{{ (6000 * (states('sensor.heat_pump_additional_heat_max_power') | float(0)) / 100 * (states('sensor.heat_pump_additional_heat_power') | float(0)) / 100) | round(0) }}
+```
 
 ---
 

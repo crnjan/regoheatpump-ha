@@ -57,6 +57,7 @@ _ENTITY_CATEGORIES: dict[Identifier, EntityCategory] = {
     Identifiers.CONTROL_DATA_RADIATOR_RETURN_OFF: EntityCategory.DIAGNOSTIC,
     Identifiers.CONTROL_DATA_HOTWATER_ON: EntityCategory.DIAGNOSTIC,
     Identifiers.CONTROL_DATA_HOTWATER_OFF: EntityCategory.DIAGNOSTIC,
+    Identifiers.CONTROL_DATA_ADDHEAT_MAX_POWER: EntityCategory.DIAGNOSTIC,
     # Operating time counters
     Identifiers.OPERATING_TIMES_HP_IN_OPERATION_RAD: EntityCategory.DIAGNOSTIC,
     Identifiers.OPERATING_TIMES_HP_IN_OPERATION_DHW: EntityCategory.DIAGNOSTIC,

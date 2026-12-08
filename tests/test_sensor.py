@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorStateClass
-from homeassistant.const import UnitOfTemperature, UnitOfTime
+from homeassistant.const import PERCENTAGE, UnitOfTemperature, UnitOfTime
 from homeassistant.helpers.device_registry import DeviceInfo
 import pytest
 
@@ -45,6 +45,14 @@ from custom_components.regoheatpump.sensor import (
             None,
             None,
             None,
+        ),
+        (
+            RegisterFactory.system_percent(
+                Identifier("power_percent", Group.CONTROL_DATA), 0x006C
+            ),
+            PERCENTAGE,
+            None,
+            SensorStateClass.MEASUREMENT,
         ),
     ],
 )

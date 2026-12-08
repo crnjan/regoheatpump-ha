@@ -130,6 +130,30 @@ class RegisterFactory:
         )
 
     @staticmethod
+    def system_percent(identifier: Identifier, address: int) -> Register:
+        """Create a read-only percentage register, stored in tenths of a percent."""
+        return SingleRegister(
+            identifier=identifier,
+            source=Sources.SYSTEM,
+            address=address,
+            decoder=Decoders.INT_16,
+            transformation=Transformations.NUMERIC_ONE_TENTH,
+            type=Type.PERCENT,
+        )
+
+    @staticmethod
+    def system_add_heat_max_power(identifier: Identifier, address: int) -> Register:
+        """Create a read-only register with the allowed additional heat power."""
+        return SingleRegister(
+            identifier=identifier,
+            source=Sources.SYSTEM,
+            address=address,
+            decoder=Decoders.INT_16,
+            transformation=Transformations.ADDHEAT_MAX_POWER,
+            type=Type.PERCENT,
+        )
+
+    @staticmethod
     def system_switch(identifier: Identifier, address: int) -> Register:
         """Create a system switch register."""
         return SingleRegister(
