@@ -432,3 +432,41 @@ async def test_read_returns_the_value_of_read_timed():
     hp = HeatPump(connection, RegoType.REGO637)
 
     assert await hp.read(_REGISTER) == 0.8
+
+
+def _system_read(address: int) -> bytes:
+    body = bytes([(address >> 14) & 0x7F, (address >> 7) & 0x7F, address & 0x7F])
+    return b"\x81\x02" + body + b"\x00\x00\x00" + bytes([body[0] ^ body[1] ^ body[2]])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("identifier", "address", "raw", "expected"),
+    [
+        (Identifiers.CONTROL_DATA_ADDHEAT_POWER_PERCENT, 0x006C, 500, 50.0),
+        (Identifiers.CONTROL_DATA_ADDHEAT_POWER_PERCENT, 0x006C, 1000, 100.0),
+        (Identifiers.CONTROL_DATA_ADDHEAT_MAX_POWER, 0x006B, 1, 33.3),
+        (Identifiers.CONTROL_DATA_ADDHEAT_MAX_POWER, 0x006B, 2, 66.7),
+        (Identifiers.CONTROL_DATA_ADDHEAT_MAX_POWER, 0x006B, 4, 100.0),
+    ],
+)
+async def test_rego637_reads_additional_heat_registers(
+    identifier, address, raw, expected
+):
+    connection = mock.create_autospec(Connection)
+    type(connection).is_connected = PropertyMock(return_value=True)
+    connection.clear_reader_buffer.return_value = None
+    connection.read.return_value = _frame(raw)
+    hp = HeatPump(connection, RegoType.REGO637)
+    (register,) = [r for r in hp.registers if r.identifier == identifier]
+
+    assert await hp.read(register) == expected
+    connection.write.assert_called_once_with(_system_read(address))
+
+
+def test_rego636_has_no_additional_heat_power_registers():
+    hp = HeatPump(mock.create_autospec(Connection), RegoType.REGO636)
+    identifiers = {register.identifier for register in hp.registers}
+
+    assert Identifiers.CONTROL_DATA_ADDHEAT_POWER_PERCENT not in identifiers
+    assert Identifiers.CONTROL_DATA_ADDHEAT_MAX_POWER not in identifiers
