@@ -148,7 +148,7 @@ Values calculated by the controller (read-only). Shown under **Diagnostic**, exc
 | `sensor.heat_pump_additional_heat_power` | Additional heat power (Rego 637 only) |  |
 | `sensor.heat_pump_additional_heat_max_power` | Additional heat max power (Rego 637 only) |  |
 
-Additional heat power is the requested additional heat, 0–100 % of the allowed max power. Additional heat max power is the allowed share of the installed additional heater, in % (33.3, 66.7 or 100).
+Additional heat power is the heating level requested by the controller, 0–100 % relative to the allowed max power. It is not the power drawn: the additional heater switches fixed 3 kW and 6 kW stages on and off, so 50 % does not mean half the allowed power. Additional heat max power is the allowed share of the installed additional heater, in % (33.3, 66.7 or 100).
 
 ---
 
